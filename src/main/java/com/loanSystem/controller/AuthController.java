@@ -78,4 +78,16 @@ public class AuthController {
         AuthResponse response = authService.verifyLoginOtp(request.getMobile(), request.getOtp());
         return ResponseEntity.ok(ApiResponse.success("Login successful", response));
     }
+
+    @PostMapping("/pin/reset/send-otp")
+    public ResponseEntity<ApiResponse<String>> sendResetPinOtp(@Valid @RequestBody OtpSendRequest request) {
+        authService.sendResetPinOtp(request.getMobile());
+        return ResponseEntity.ok(ApiResponse.success("OTP sent via SMS", request.getMobile()));
+    }
+
+    @PostMapping("/pin/reset/confirm")
+    public ResponseEntity<ApiResponse<String>> confirmResetPin(@Valid @RequestBody ResetPinRequest request) {
+        authService.resetPinWithOtp(request.getMobile(), request.getOtp(), request.getNewPin());
+        return ResponseEntity.ok(ApiResponse.success("PIN reset successful", "true"));
+    }
 }

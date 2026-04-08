@@ -28,7 +28,7 @@ public class AnalystController {
     }
 
     @PostMapping("/submit-report")
-    @PreAuthorize("hasRole('ADMIN')") // Analyst is read-only per requirements
+    @PreAuthorize("hasAnyRole('ANALYST', 'ADMIN')")
     public ResponseEntity<ApiResponse<AnalystReportDTO>> submitReport(
             @Valid @RequestBody AnalystReportDTO reportDTO,
             @AuthenticationPrincipal UserDetails userDetails

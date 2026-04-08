@@ -49,6 +49,7 @@ public class SecurityConfig {
                 .requestMatchers("/api/borrower/**").hasRole("BORROWER")
                 .requestMatchers("/api/lender/**").hasRole("LENDER")
                 .requestMatchers(HttpMethod.GET, "/api/analyst/**").hasRole("ANALYST")
+                .requestMatchers(HttpMethod.POST, "/api/analyst/submit-report").hasAnyRole("ANALYST", "ADMIN")
                 .requestMatchers("/api/analyst/**").hasRole("ADMIN") // Only Admin can modify analyst data if needed
                 .anyRequest().authenticated()
             )

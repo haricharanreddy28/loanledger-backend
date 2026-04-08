@@ -7,6 +7,7 @@ import com.twilio.type.PhoneNumber;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import com.loanSystem.util.PhoneUtil;
 
 @Slf4j
 @Service
@@ -25,8 +26,8 @@ public class TwilioService {
             throw new IllegalArgumentException("Target mobile number is required");
         }
 
-        String formattedTo = toMobile.startsWith("+") ? toMobile : "+" + toMobile;
-        String fromNumber = twilioConfig.getPhoneNumber();
+        String formattedTo = PhoneUtil.normalize(toMobile);
+        String fromNumber = PhoneUtil.normalize(twilioConfig.getPhoneNumber());
         if (fromNumber == null || fromNumber.isBlank()) {
             throw new IllegalStateException("Twilio phone number must be configured");
         }
@@ -34,12 +35,12 @@ public class TwilioService {
         log.info("Sending OTP {} to {} via Twilio SMS ({})", otp, formattedTo, fromNumber);
 
         try {
-            Message.creator(
+            Message message = Message.creator(
                     new PhoneNumber(formattedTo),
                     new PhoneNumber(fromNumber),
                     "Your Loan System verification code is: " + otp + ". This code is valid for 5 minutes."
             ).create();
-            log.info("OTP successfully sent to {}", formattedTo);
+            log.info("OTP successfully sent to {} (sid={})", formattedTo, message.getSid());
         } catch (ApiException e) {
             log.error("Twilio API Exception: Code {}, Message: {}", e.getCode(), e.getMessage());
             throw new RuntimeException("Failed to send OTP: " + e.getMessage());

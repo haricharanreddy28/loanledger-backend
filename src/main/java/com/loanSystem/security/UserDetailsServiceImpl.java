@@ -1,6 +1,7 @@
 package com.loanSystem.security;
 
 import com.loanSystem.entity.User;
+import com.loanSystem.enums.Role;
 import com.loanSystem.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -21,7 +22,7 @@ public class UserDetailsServiceImpl implements UserDetailsService {
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new UsernameNotFoundException("User not found with email: " + email));
 
-        String credential = user.getEmail().endsWith("@owner.com") ? user.getPassword() : user.getPin();
+        String credential = user.getRole() == Role.ADMIN ? user.getPassword() : user.getPin();
         if (credential == null || credential.isEmpty()) {
             log.error("No secure credentials found for user: {}", email);
             throw new UsernameNotFoundException("Incomplete user profile: missing credentials");

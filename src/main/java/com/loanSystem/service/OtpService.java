@@ -4,11 +4,13 @@ import com.loanSystem.entity.OtpVerification;
 import com.loanSystem.repository.OtpVerificationRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import java.time.LocalDateTime;
 import java.security.SecureRandom;
 import java.util.Optional;
+import com.loanSystem.util.PhoneUtil;
 
 @Slf4j
 @Service
@@ -19,23 +21,34 @@ public class OtpService {
     private final PasswordEncoder passwordEncoder;
     private final TwilioService twilioService;
 
+    @Value("${otp.bypass.enabled:false}")
+    private boolean otpBypassEnabled;
+
     private static final int OTP_EXPIRY_MINUTES = 5;
     private static final int MAX_ATTEMPTS = 3;
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
     public void generateAndSendOtp(String mobile, String purpose) {
+        mobile = PhoneUtil.normalize(mobile);
         if (mobile == null || mobile.trim().isEmpty()) {
             throw new IllegalArgumentException("Mobile number is required");
         }
 
-        // Rate limiting: 1 request per minute per mobile+purpose
-        Optional<OtpVerification> lastOtp = otpRepository.findTopByMobileAndPurposeOrderByCreatedAtDesc(mobile, purpose);
-        if (lastOtp.isPresent() && lastOtp.get().getCreatedAt().isAfter(LocalDateTime.now().minusMinutes(1))) {
-            throw new IllegalStateException("Please wait at least 1 minute before requesting a new OTP.");
+        // Rate limiting: 1 request per minute per mobile+purpose (bypassed in test mode)
+        if (!otpBypassEnabled) {
+            Optional<OtpVerification> lastOtp = otpRepository.findTopByMobileAndPurposeOrderByCreatedAtDesc(mobile, purpose);
+            if (lastOtp.isPresent() && lastOtp.get().getCreatedAt().isAfter(LocalDateTime.now().minusMinutes(1))) {
+                throw new IllegalStateException("Please wait at least 1 minute before requesting a new OTP.");
+            }
         }
 
-        // Generate 6-digit OTP
-        String otp = String.format("%06d", SECURE_RANDOM.nextInt(1000000));
+        // Generate 6-digit OTP or use fixed for bypass
+        String otp;
+        if (otpBypassEnabled) {
+            otp = "123456"; // Fixed OTP for testing
+        } else {
+            otp = String.format("%06d", SECURE_RANDOM.nextInt(1000000));
+        }
         
         // Store hashed OTP
         String otpHash = passwordEncoder.encode(otp);
@@ -51,16 +64,25 @@ public class OtpService {
 
         otpRepository.save(verification);
         
-        log.info("Generated OTP for mobile: {}, purpose: {}, expiry: {} minutes", mobile, purpose, OTP_EXPIRY_MINUTES);
-        
-        // Send via Twilio
-        twilioService.sendOtp(mobile, otp);
+        if (otpBypassEnabled) {
+            log.info("OTP bypass enabled - Fixed OTP '123456' generated for mobile: {}, purpose: {}", mobile, purpose);
+        } else {
+            log.info("Generated OTP for mobile: {}, purpose: {}, expiry: {} minutes", mobile, purpose, OTP_EXPIRY_MINUTES);
+            // Send via Twilio
+            twilioService.sendOtp(mobile, otp);
+        }
     }
 
     public boolean verifyOtp(String mobile, String otp, String purpose) {
+        if (otpBypassEnabled) {
+            log.info("OTP bypass enabled for testing - verification skipped for mobile: {}", mobile);
+            return true;
+        }
+
         if (mobile == null || otp == null) {
             throw new IllegalArgumentException("Mobile number and OTP are required for verification.");
         }
+        mobile = PhoneUtil.normalize(mobile);
 
         // Find the most recent active OTP for this mobile and purpose
         OtpVerification verification = otpRepository.findTopByMobileAndPurposeOrderByCreatedAtDesc(mobile, purpose)

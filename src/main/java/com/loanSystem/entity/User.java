@@ -12,7 +12,8 @@ import java.util.List;
 
 @Entity
 @Table(name = "users", indexes = {
-    @Index(name = "idx_users_role", columnList = "role")
+    @Index(name = "idx_users_role", columnList = "role"),
+    @Index(name = "idx_users_mobile", columnList = "mobile")
 })
 @Data
 @NoArgsConstructor
@@ -38,7 +39,7 @@ public class User {
     private String password;
 
     @NotBlank(message = "Mobile number is required")
-    @Column(nullable = false)
+    @Column(nullable = false, unique = true, length = 32)
     private String mobile;
 
     @Column(name = "mobile_verified", nullable = false)

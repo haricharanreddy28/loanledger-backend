@@ -2,6 +2,7 @@ package com.loanSystem.exception;
 
 import com.loanSystem.dto.ApiResponse;
 import com.loanSystem.dto.ErrorResponse;
+import com.twilio.exception.ApiException;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -54,7 +55,15 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(IllegalStateException.class)
     public ResponseEntity<ErrorResponse> handleIllegalStateException(IllegalStateException ex, HttpServletRequest request) {
-        return buildErrorResponse(HttpStatus.CONFLICT, ex.getMessage(), request);
+        // Used for OTP resend cooldown / attempt limits and other stateful flows.
+        return buildErrorResponse(HttpStatus.TOO_MANY_REQUESTS, ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(ApiException.class)
+    public ResponseEntity<ErrorResponse> handleTwilioException(ApiException ex, HttpServletRequest request) {
+        // Surface the provider message to the client for faster debugging.
+        String msg = ex.getMessage();
+        return buildErrorResponse(HttpStatus.BAD_GATEWAY, "SMS provider error: " + msg, request);
     }
 
     @ExceptionHandler(Exception.class)

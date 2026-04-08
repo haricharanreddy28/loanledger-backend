@@ -24,7 +24,7 @@ public class PaymentController {
     private final EmailService emailService;
 
     @PostMapping("/create-order")
-    @PreAuthorize("hasRole('LENDER')")
+    @PreAuthorize("hasAnyRole('BORROWER','ADMIN')")
     public ResponseEntity<ApiResponse<RazorpayOrderResponse>> createOrder(@RequestBody RazorpayOrderRequest request) {
         try {
             log.info("Creating Razorpay order for amount: {} INR", request.getAmount());
@@ -37,7 +37,7 @@ public class PaymentController {
     }
 
     @PostMapping("/verify")
-    @PreAuthorize("hasRole('LENDER')")
+    @PreAuthorize("hasAnyRole('BORROWER','ADMIN')")
     public ResponseEntity<ApiResponse<String>> verifyPayment(@RequestBody RazorpayPaymentVerificationRequest request) {
         try {
             log.info("Verifying Razorpay payment for order: {}", request.getRazorpayOrderId());
